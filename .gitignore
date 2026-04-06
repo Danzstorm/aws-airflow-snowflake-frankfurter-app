@@ -2,6 +2,10 @@
 .env
 samconfig.toml
 
+# Archivos personales / para video
+CLAUDE.md
+SETUP.md
+
 # Python
 __pycache__/
 *.py[cod]
