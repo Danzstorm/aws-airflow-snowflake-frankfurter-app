@@ -1,0 +1,25 @@
+# Credenciales y configuración local — NUNCA subir al repo
+.env
+samconfig.toml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# AWS SAM build artifacts
+.aws-sam/
+
+# Airflow logs generados por Docker
+logs/
+
+# IDEs
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,86 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Exchange Rate Analytics Pipeline — Lambda + S3
+
+Parameters:
+  S3BucketName:
+    Type: String
+    Description: Nombre único global para el bucket S3 (ej. exchange-rate-lakehouse-tuNombre)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    Environment:
+      Variables:
+        S3_BUCKET: !Ref S3BucketName
+
+Resources:
+
+  # ── S3 Bucket ────────────────────────────────────────────────────────────────
+  DataLakeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref S3BucketName
+
+  # ── IAM Role compartido para ambas Lambdas ───────────────────────────────────
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: exchange-rate-lambda-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: S3ReadWrite
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:ListBucket
+                Resource:
+                  - !Sub arn:aws:s3:::${S3BucketName}
+                  - !Sub arn:aws:s3:::${S3BucketName}/*
+
+  # ── Lambda: Ingest ───────────────────────────────────────────────────────────
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: exchange-rate-ingest
+      CodeUri: ../lambdas/ingest/
+      Handler: handler.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Description: Llama a frankfurter.app y guarda JSON crudo en S3 raw/
+
+  # ── Lambda: Transform ────────────────────────────────────────────────────────
+  TransformFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: exchange-rate-transform
+      CodeUri: ../lambdas/transform/
+      Handler: handler.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      MemorySize: 256
+      Description: Lee JSON de S3 raw/ y escribe Parquet en S3 processed/
+
+Outputs:
+  S3BucketName:
+    Description: Nombre del bucket S3
+    Value: !Ref DataLakeBucket
+
+  IngestFunctionArn:
+    Description: ARN de la Lambda de ingestión
+    Value: !GetAtt IngestFunction.Arn
+
+  TransformFunctionArn:
+    Description: ARN de la Lambda de transformación
+    Value: !GetAtt TransformFunction.Arn
